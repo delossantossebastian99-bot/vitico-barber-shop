@@ -134,7 +134,7 @@
   <meta name="author" content="Vitico Barber Shop" />
   <meta name="robots" content="index, follow" />
   <!-- Cambiá por el dominio real -->
-  <link rel="preload" as="image" href="img/hero-vitico.jpg" />
+  <link rel="preload" as="image" href="hero-vitico.jpg" />
   <link rel="canonical" href="https://vitico-barber-shop.netlify.app/" />
   <meta name="theme-color" content="#0a0a0a" />
 
@@ -143,7 +143,7 @@
   <meta property="og:title" content="Vitico Barber Shop | Reservá tu turno online" />
   <meta property="og:description" content="Barbería en Av. 8 de Octubre 4133, Montevideo. Elegí día y hora y confirmá por WhatsApp." />
   <meta property="og:url" content="https://vitico-barber-shop.netlify.app/" />
-  <meta property="og:image" content="https://vitico-barber-shop.netlify.app/img/og-vitico.jpg" />
+  <meta property="og:image" content="https://vitico-barber-shop.netlify.app/og-vitico.jpg" />
   <meta name="twitter:card" content="summary_large_image" />
 
   <script type="application/ld+json">
@@ -154,7 +154,7 @@
     "alternateName": "vitico_barber_uy",
     "description": "Barbería en Montevideo. Cortes con estilo, fades, degradados, barba y diseños.",
     "url": "https://vitico-barber-shop.netlify.app/",
-    "image": "https://vitico-barber-shop.netlify.app/img/og-vitico.jpg",
+    "image": "https://vitico-barber-shop.netlify.app/og-vitico.jpg",
     "telephone": "+598 91 976 020",
     "email": "victormoya534@gmail.com",
     "priceRange": "$$",
@@ -275,7 +275,7 @@
     <!-- ============ HERO ============ -->
     <section id="inicio" class="relative overflow-hidden">
       <div class="pointer-events-none absolute inset-0">
-        <img src="img/hero-vitico.jpg" alt="" class="absolute inset-0 h-full w-full object-cover object-[60%_35%] opacity-35" fetchpriority="high" decoding="async" />
+        <img src="hero-vitico.jpg" alt="" class="absolute inset-0 h-full w-full object-cover object-[60%_35%] opacity-35" fetchpriority="high" decoding="async" />
         <div class="absolute inset-0 bg-gradient-to-b from-ink-900/80 via-ink-900/55 to-ink-900"></div>
         <div class="absolute -top-40 left-1/2 h-[38rem] w-[38rem] -translate-x-1/2 rounded-full bg-gold-400/10 blur-3xl"></div>
         <div class="absolute inset-0 opacity-[0.05]" style="background-image: repeating-linear-gradient(45deg,#d4af37 0 1px,transparent 1px 22px);"></div>
@@ -475,7 +475,7 @@
       <div class="mx-auto grid max-w-6xl items-center gap-12 px-5 md:grid-cols-2">
         <div class="reveal relative">
           <div class="relative aspect-[4/5] overflow-hidden rounded-3xl border border-gold-400/30 bg-ink-700">
-            <img src="img/barbero-vitico.jpg" alt="Barbero cortando el pelo en Vitico Barber Shop, Montevideo" class="h-full w-full object-cover" loading="lazy" decoding="async" />
+            <img src="barbero-vitico.jpg" alt="Barbero cortando el pelo en Vitico Barber Shop, Montevideo" class="h-full w-full object-cover" loading="lazy" decoding="async" />
           </div>
           <div class="absolute -bottom-5 -right-2 rounded-2xl border border-gold-400/40 bg-ink-900 px-5 py-4 shadow-2xl">
             <p class="text-xs uppercase tracking-widest text-neutral-500">Barbero en</p>
@@ -633,31 +633,31 @@
       { nombre: "Cejas",               desc: "Perfilado para completar el look." }
     ];
 
-    // Carrusel de trabajos: subí los archivos a las carpetas img/ y video/ y listalos acá.
+    // Carrusel de trabajos: subí los archivos a las carpetas  y video/ y listalos acá.
     // tipo: "imagen" o "video". Si un archivo no existe, ese slide no se muestra.
     const MEDIA = [
-      { tipo: "imagen", src: "img/corte-1.jpg",  texto: "Fade con flequillo texturizado" },
-      { tipo: "video",  src: "video/video-1.mp4", poster: "img/video-1-poster.jpg", texto: "Fade terminado" },
-      { tipo: "imagen", src: "img/corte-12.jpg", texto: "Fade con platinado" },
-      { tipo: "imagen", src: "img/corte-2.jpg",  texto: "Low fade con flequillo" },
-      { tipo: "imagen", src: "img/corte-13.jpg", texto: "Fade con mechas" },
-      { tipo: "imagen", src: "img/corte-14.jpg", texto: "Mullet con fade" },
-      { tipo: "video",  src: "video/video-2.mp4", poster: "img/video-2-poster.jpg", texto: "Así trabajamos" },
-      { tipo: "imagen", src: "img/corte-6.jpg",  texto: "Fade con volumen arriba" },
-      { tipo: "imagen", src: "img/corte-18.jpg", texto: "Platinado gris con fade" },
-      { tipo: "imagen", src: "img/corte-10.jpg", texto: "Low fade texturizado" },
-      { tipo: "imagen", src: "img/vitico-local.jpg", texto: "Vitico Barber Shop" },
-      { tipo: "imagen", src: "img/corte-3.jpg",  texto: "Mid fade" },
-      { tipo: "imagen", src: "img/corte-17.jpg", texto: "Fade con rulos arriba" },
-      { tipo: "imagen", src: "img/corte-11.jpg", texto: "Fade corto clásico" },
-      { tipo: "imagen", src: "img/corte-4.jpg",  texto: "Fade en pelo rizado" },
-      { tipo: "imagen", src: "img/corte-16.jpg", texto: "Mid fade con textura" },
-      { tipo: "imagen", src: "img/corte-5.jpg",  texto: "Mid fade texturizado" },
-      { tipo: "imagen", src: "img/corte-15.jpg", texto: "Low fade" },
-      { tipo: "imagen", src: "img/corte-9.jpg",  texto: "Fade con mechas texturizadas" },
-      { tipo: "imagen", src: "img/corte-7.jpg",  texto: "Corte corto con fade" },
-      { tipo: "imagen", src: "img/corte-19.jpg", texto: "Platinado con fade alto" },
-      { tipo: "imagen", src: "img/corte-8.jpg",  texto: "Fade con textura" }
+      { tipo: "imagen", src: "corte-1.jpg",  texto: "Fade con flequillo texturizado" },
+      { tipo: "video",  src: "video/video-1.mp4", poster: "video-1-poster.jpg", texto: "Fade terminado" },
+      { tipo: "imagen", src: "corte-12.jpg", texto: "Fade con platinado" },
+      { tipo: "imagen", src: "corte-2.jpg",  texto: "Low fade con flequillo" },
+      { tipo: "imagen", src: "corte-13.jpg", texto: "Fade con mechas" },
+      { tipo: "imagen", src: "corte-14.jpg", texto: "Mullet con fade" },
+      { tipo: "video",  src: "video/video-2.mp4", poster: "video-2-poster.jpg", texto: "Así trabajamos" },
+      { tipo: "imagen", src: "corte-6.jpg",  texto: "Fade con volumen arriba" },
+      { tipo: "imagen", src: "corte-18.jpg", texto: "Platinado gris con fade" },
+      { tipo: "imagen", src: "corte-10.jpg", texto: "Low fade texturizado" },
+      { tipo: "imagen", src: "vitico-local.jpg", texto: "Vitico Barber Shop" },
+      { tipo: "imagen", src: "corte-3.jpg",  texto: "Mid fade" },
+      { tipo: "imagen", src: "corte-17.jpg", texto: "Fade con rulos arriba" },
+      { tipo: "imagen", src: "corte-11.jpg", texto: "Fade corto clásico" },
+      { tipo: "imagen", src: "corte-4.jpg",  texto: "Fade en pelo rizado" },
+      { tipo: "imagen", src: "corte-16.jpg", texto: "Mid fade con textura" },
+      { tipo: "imagen", src: "corte-5.jpg",  texto: "Mid fade texturizado" },
+      { tipo: "imagen", src: "corte-15.jpg", texto: "Low fade" },
+      { tipo: "imagen", src: "corte-9.jpg",  texto: "Fade con mechas texturizadas" },
+      { tipo: "imagen", src: "corte-7.jpg",  texto: "Corte corto con fade" },
+      { tipo: "imagen", src: "corte-19.jpg", texto: "Platinado con fade alto" },
+      { tipo: "imagen", src: "corte-8.jpg",  texto: "Fade con textura" }
     ];
     // =============================================================
 
