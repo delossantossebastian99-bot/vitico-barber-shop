@@ -1,1 +1,1372 @@
+<!DOCTYPE html>
+<html lang="es-UY">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 
+  <!-- ===== Conexión con el panel de sitios: bloqueo y datos. ===== -->
+  <script>
+  /* =====================================================================
+     CONTROL REMOTO DEL SITIO (kill switch) — Panel de sitios
+     ---------------------------------------------------------------------
+     Pegá este código dentro de una etiqueta script en el head de cada
+     sitio de cliente, lo más arriba posible. Completá las 2 constantes
+     (o copialo ya completo desde el editor del sitio en el panel).
+
+     Qué hace:
+     1. Pregunta a la planilla (Apps Script) si este sitio está bloqueado.
+     2. Si está bloqueado → tapa toda la página con "Sitio temporalmente
+        fuera de servicio" y no deja usarla.
+     3. Si está activo → no hace nada visible.
+     4. Deja la configuración (horario, servicios, contacto...) disponible en
+        la promesa window.sitioConfig, para que el sitio la use si quiere.
+
+     Si la planilla no responde (caída, sin internet), el sitio SE MUESTRA:
+     solo se bloquea cuando la planilla confirma "bloqueado". Además
+     recuerda el último estado en el navegador, así un sitio bloqueado no
+     llega a verse ni un instante en las visitas siguientes.
+
+     La dirección del Apps Script es pública. Es normal que se vea en el
+     navegador: sin sesión de admin, solo responde "bloqueado" y la config.
+     ===================================================================== */
+  (function () {
+    var API_URL = "https://script.google.com/macros/s/AKfycbyR-nuRtnIIbG8LECluhXWZhF7lUzzQ18cm8B-J-057Bio4lqoxPxVui0l67BxVkF8/exec";
+    var SLUG = "vitico";
+
+    var ESPERA_MAXIMA_MS = 5000; // si tarda más, se muestra el sitio igual
+    var CLAVE_CACHE = "sitio_bloqueado_" + SLUG;
+    var raiz = document.documentElement;
+
+    // --- Pantalla de bloqueo -------------------------------------------
+    // Ocultamos el <body> con visibility (no se puede clickear ni tabular)
+    // y mostramos encima un cartel a pantalla completa.
+    var estilos = document.createElement("style");
+    estilos.textContent =
+      "html.sitio-bloqueado,html.sitio-bloqueado body{overflow:hidden!important}" +
+      "html.sitio-bloqueado body{visibility:hidden!important}" +
+      "#sitio-bloqueado{visibility:visible;position:fixed;inset:0;z-index:2147483647;" +
+      "display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;" +
+      "padding:24px;background:#0b0b0c;color:#f5f5f5;text-align:center;" +
+      "font:16px/1.5 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}" +
+      "#sitio-bloqueado h1{margin:0;font-size:clamp(24px,6vw,36px);line-height:1.2}" +
+      "#sitio-bloqueado p{margin:0;max-width:28em;color:#a3a3a3}";
+    (document.head || raiz).appendChild(estilos);
+
+    function mostrarCartel() {
+      if (document.getElementById("sitio-bloqueado")) return;
+      var cartel = document.createElement("div");
+      cartel.id = "sitio-bloqueado";
+      cartel.setAttribute("role", "alert");
+      cartel.innerHTML =
+        "<h1>Sitio temporalmente fuera de servicio</h1>" +
+        "<p>Volvé a intentar más tarde.</p>";
+      document.body.appendChild(cartel);
+    }
+
+    function bloquear() {
+      raiz.classList.add("sitio-bloqueado");
+      // En el <head> el <body> todavía no existe: esperamos a que aparezca.
+      if (document.body) mostrarCartel();
+      else document.addEventListener("DOMContentLoaded", mostrarCartel);
+    }
+
+    function desbloquear() {
+      raiz.classList.remove("sitio-bloqueado");
+      var cartel = document.getElementById("sitio-bloqueado");
+      if (cartel) cartel.remove();
+    }
+
+    function guardarCache(valor) {
+      try { localStorage.setItem(CLAVE_CACHE, valor ? "1" : "0"); } catch (e) {}
+    }
+
+    // 1) Si la última vez que consultamos estaba bloqueado, bloquear YA.
+    try { if (localStorage.getItem(CLAVE_CACHE) === "1") bloquear(); } catch (e) {}
+
+    // Si todavía no completaste las constantes, no consultamos nada.
+    if (API_URL.indexOf("TU_URL") !== -1) {
+      window.sitioConfig = Promise.resolve(null);
+      return;
+    }
+
+    // 2) Consultar a la planilla, a través del Apps Script.
+    var url = API_URL + "?accion=estado&slug=" + encodeURIComponent(SLUG);
+
+    var control = window.AbortController ? new AbortController() : null;
+    var reloj = setTimeout(function () { if (control) control.abort(); }, ESPERA_MAXIMA_MS);
+
+    // window.sitioConfig es una promesa que devuelve la config (o null).
+    window.sitioConfig = fetch(url, {
+      cache: "no-store",
+      signal: control ? control.signal : undefined
+    })
+      .then(function (resp) {
+        if (!resp.ok) throw new Error("La planilla respondió " + resp.status);
+        return resp.json();
+      })
+      .then(function (sitio) {
+        if (!sitio.ok) throw new Error(sitio.error || "respuesta inválida");
+        if (!sitio.existe) {
+          // El slug no existe en la base: avisamos en consola y mostramos el sitio.
+          console.warn("[sitio-control] No existe un sitio con slug:", SLUG);
+          guardarCache(false);
+          desbloquear();
+          return null;
+        }
+        guardarCache(sitio.bloqueado);
+        if (sitio.bloqueado) { bloquear(); return null; }
+        desbloquear();
+        return sitio.config || null;
+      })
+      .catch(function (error) {
+        // Error de red o timeout: dejamos el último estado conocido.
+        console.warn("[sitio-control] No se pudo verificar el estado:", error.message);
+        return null;
+      })
+      .finally(function () { clearTimeout(reloj); });
+  })();
+  </script>
+
+  <!-- ===== SEO ===== -->
+  <title>Vitico Barber Shop | Barbería en Av. 8 de Octubre, Montevideo – Reservá online</title>
+  <meta name="description" content="Barbería en Av. 8 de Octubre 4133, Montevideo (frente al Bocata). Fades, degradados, barba y diseños en Vitico Barber. Elegí día y hora y reservá por WhatsApp en 30 segundos." />
+  <meta name="keywords" content="barbería Montevideo, barbería 8 de Octubre, barbero Montevideo, corte fade Montevideo, degradado, barba, reservar turno barbería, Vitico Barber" />
+  <meta name="author" content="Vitico Barber Shop" />
+  <meta name="robots" content="index, follow" />
+  <!-- Cambiá por el dominio real -->
+  <link rel="preload" as="image" href="img/hero-vitico.jpg" />
+  <link rel="canonical" href="https://vitico-barber-shop.netlify.app/" />
+  <meta name="theme-color" content="#0a0a0a" />
+
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="es_UY" />
+  <meta property="og:title" content="Vitico Barber Shop | Reservá tu turno online" />
+  <meta property="og:description" content="Barbería en Av. 8 de Octubre 4133, Montevideo. Elegí día y hora y confirmá por WhatsApp." />
+  <meta property="og:url" content="https://vitico-barber-shop.netlify.app/" />
+  <meta property="og:image" content="https://vitico-barber-shop.netlify.app/img/og-vitico.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "BarberShop",
+    "name": "Vitico Barber Shop",
+    "alternateName": "vitico_barber_uy",
+    "description": "Barbería en Montevideo. Cortes con estilo, fades, degradados, barba y diseños.",
+    "url": "https://vitico-barber-shop.netlify.app/",
+    "image": "https://vitico-barber-shop.netlify.app/img/og-vitico.jpg",
+    "telephone": "+598 91 976 020",
+    "email": "victormoya534@gmail.com",
+    "priceRange": "$$",
+    "address": {
+      "@type": "PostalAddress",
+      "streetAddress": "Avenida 8 de Octubre 4133",
+      "addressLocality": "Montevideo",
+      "addressRegion": "Montevideo",
+      "addressCountry": "UY"
+    },
+    "hasMap": "https://www.google.com/maps/search/?api=1&query=Avenida+8+de+Octubre+4133+Montevideo",
+    "sameAs": [
+      "https://www.instagram.com/vitico_barber_uy/",
+      "https://www.tiktok.com/@vitico_barber_shoop05",
+      "https://www.facebook.com/",
+      "https://wa.me/59891976020"
+    ]
+  }
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      { "@type": "Question", "name": "¿Cómo reservo un turno en Vitico Barber Shop?",
+        "acceptedAnswer": { "@type": "Answer", "text": "Elegí el servicio, el día y el horario en la web y tocá Confirmar. Se abre WhatsApp con tu pedido listo y te confirmamos el turno." } },
+      { "@type": "Question", "name": "¿Dónde queda la barbería?",
+        "acceptedAnswer": { "@type": "Answer", "text": "En Avenida 8 de Octubre 4133, Montevideo, frente al Bocata." } },
+      { "@type": "Question", "name": "¿Puedo cambiar o cancelar mi turno?",
+        "acceptedAnswer": { "@type": "Answer", "text": "Sí. Escribí por WhatsApp al +598 91 976 020 con anticipación y lo reprogramamos." } }
+    ]
+  }
+  </script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,700;1,500&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,300..500,0..1,0&display=block" />
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  <style type="text/tailwindcss">
+    @theme {
+      --color-gold-50: #fbf7ea;
+      --color-gold-200: #ecdca6;
+      --color-gold-300: #e2c97f;
+      --color-gold-400: #d4af37;
+      --color-gold-500: #b8962e;
+      --color-gold-600: #8f7222;
+      --color-ink-900: #0a0a0a;
+      --color-ink-800: #121212;
+      --color-ink-700: #1a1a1a;
+      --color-wa: #25D366;
+      --font-display: "Playfair Display", Georgia, serif;
+      --font-sans: "Inter", system-ui, sans-serif;
+    }
+    @layer base {
+      html { scroll-behavior: smooth; scroll-padding-top: 80px; -webkit-text-size-adjust: 100%; }
+      html, body { overflow-x: clip; }
+      img, iframe, svg, video { max-width: 100%; }
+      body { @apply bg-ink-900 text-neutral-200 font-sans antialiased; }
+      ::selection { @apply bg-gold-400 text-ink-900; }
+      :focus-visible { outline: 2px solid #d4af37; outline-offset: 3px; border-radius: 8px; }
+    }
+    @layer components {
+      .text-gold-gradient {
+        background: linear-gradient(120deg, #f3e3a8 0%, #d4af37 45%, #8f7222 100%);
+        -webkit-background-clip: text; background-clip: text; color: transparent;
+      }
+      .btn-gold {
+        @apply inline-flex items-center justify-center gap-2 rounded-full px-7 py-4 text-sm font-semibold uppercase tracking-[0.06em] text-ink-900 sm:tracking-[0.12em] transition duration-300 active:scale-[.98];
+        background: linear-gradient(120deg, #f3e3a8, #d4af37 50%, #b8962e);
+        box-shadow: 0 10px 30px -10px rgba(212,175,55,.55);
+      }
+      .btn-gold:hover { transform: translateY(-2px); box-shadow: 0 16px 40px -12px rgba(212,175,55,.75); }
+      .btn-wa {
+        @apply inline-flex items-center justify-center gap-2 rounded-full bg-wa px-7 py-4 text-sm font-semibold uppercase tracking-[0.06em] text-white sm:tracking-[0.12em] transition duration-300 hover:brightness-110 active:scale-[.98];
+      }
+      .btn-outline {
+        @apply inline-flex items-center justify-center gap-2 rounded-full border border-gold-400/60 px-7 py-4 text-sm font-semibold uppercase tracking-[0.06em] text-gold-300 sm:tracking-[0.12em] transition duration-300 hover:bg-gold-400/10 hover:border-gold-300;
+      }
+      .eyebrow { @apply text-[11px] font-semibold uppercase tracking-[0.22em] text-gold-400 sm:text-xs sm:tracking-[0.35em]; }
+      .card { @apply rounded-2xl border border-gold-400/15 bg-ink-800/80 p-6 transition duration-300 hover:border-gold-400/50; }
+      .field { @apply w-full rounded-xl border border-gold-400/20 bg-ink-900 px-4 py-3.5 text-base text-neutral-100 placeholder-neutral-500 outline-none transition focus:border-gold-400 focus:ring-2 focus:ring-gold-400/30; }
+      .step-num { @apply flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-gold-400/40 text-sm font-semibold text-gold-300 transition; }
+      .step-num.done { @apply border-gold-400 bg-gold-400 text-ink-900; }
+      .material-symbols-rounded { display: inline-block; width: 1em; overflow: hidden; white-space: nowrap; font-size: 1.25em; line-height: 1; vertical-align: middle; font-variation-settings: "FILL" 0, "wght" 400, "GRAD" 0, "opsz" 24; }
+      .ms-fill { font-variation-settings: "FILL" 1, "wght" 400, "GRAD" 0, "opsz" 24; }
+      .reveal { opacity: 0; transform: translateY(20px); transition: opacity .7s ease, transform .7s ease; }
+      .reveal.visible { opacity: 1; transform: none; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .reveal { opacity: 1; transform: none; transition: none; }
+      html { scroll-behavior: auto; }
+    }
+  </style>
+</head>
+
+<body class="pb-24 md:pb-0">
+  <!-- ============ NAV ============ -->
+  <header id="nav" class="fixed inset-x-0 top-0 z-50 transition duration-300">
+    <nav class="mx-auto flex max-w-6xl items-center justify-between px-5 py-3.5" aria-label="Principal">
+      <a href="#inicio" class="flex min-h-11 items-center gap-2">
+        <span class="font-display text-2xl italic text-gold-gradient">Vitico</span>
+        <span class="hidden text-[10px] uppercase tracking-[0.4em] text-neutral-400 sm:inline">Barber Shop</span>
+      </a>
+      <ul class="hidden items-center gap-7 text-sm text-neutral-300 md:flex">
+        <li><a href="#servicios" class="hover:text-gold-300">Servicios</a></li>
+        <li><a href="#trabajos" class="hover:text-gold-300">Trabajos</a></li>
+        <li><a href="#nosotros" class="hover:text-gold-300">Sobre mí</a></li>
+        <li><a href="#ubicacion" class="hover:text-gold-300">Ubicación</a></li>
+        <li><a href="#faq" class="hover:text-gold-300">Preguntas</a></li>
+      </ul>
+      <a href="#reservar" class="btn-gold !px-5 !py-3 !text-xs" data-track="nav_reservar">Reservar</a>
+    </nav>
+  </header>
+
+  <main>
+    <!-- ============ HERO ============ -->
+    <section id="inicio" class="relative overflow-hidden">
+      <div class="pointer-events-none absolute inset-0">
+        <img src="img/hero-vitico.jpg" alt="" class="absolute inset-0 h-full w-full object-cover object-[60%_35%] opacity-35" fetchpriority="high" decoding="async" />
+        <div class="absolute inset-0 bg-gradient-to-b from-ink-900/80 via-ink-900/55 to-ink-900"></div>
+        <div class="absolute -top-40 left-1/2 h-[38rem] w-[38rem] -translate-x-1/2 rounded-full bg-gold-400/10 blur-3xl"></div>
+        <div class="absolute inset-0 opacity-[0.05]" style="background-image: repeating-linear-gradient(45deg,#d4af37 0 1px,transparent 1px 22px);"></div>
+        <div class="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-ink-900 to-transparent"></div>
+      </div>
+
+      <div class="relative mx-auto max-w-6xl px-5 pt-28 pb-16 text-center sm:pt-36 sm:pb-24">
+        <p class="eyebrow">Barbería en 8 de Octubre · Montevideo</p>
+        <h1 class="mt-5 font-display text-[2.6rem] leading-[1.1] text-white sm:text-7xl">
+          Cortes con <em class="text-gold-gradient">estilo</em>,<br /> sin esperas.
+        </h1>
+        <p class="mx-auto mt-5 max-w-xl text-base text-neutral-400 sm:text-lg">
+          Fades, degradados y barba en Vitico Barber. Elegí día y hora en 30 segundos y confirmá por WhatsApp.
+        </p>
+        <div class="mt-8 flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:items-center">
+          <a href="#reservar" class="btn-gold" data-track="hero_reservar">
+            <span class="material-symbols-rounded text-xl" aria-hidden="true">calendar_month</span>
+            Reservar mi turno
+          </a>
+          <a href="https://wa.me/59891976020?text=Hola%20Vitico%20Barber!%20Quiero%20consultar%20por%20un%20turno" target="_blank" rel="noopener" class="btn-outline" data-track="hero_whatsapp">
+            Consultar por WhatsApp
+          </a>
+        </div>
+
+        <!-- Barra de confianza: datos reales y concretos -->
+        <ul class="mx-auto mt-10 grid max-w-3xl gap-3 text-left text-sm sm:grid-cols-3">
+          <li class="flex items-start gap-3 rounded-2xl border border-gold-400/15 bg-ink-800/60 p-4">
+            <span class="material-symbols-rounded ms-fill text-2xl text-gold-400" aria-hidden="true">location_on</span>
+            <span><span class="block text-white" data-dir>Av. 8 de Octubre 4133</span><span class="text-neutral-500" data-dir-ref>Frente al Bocata</span></span>
+          </li>
+          <li class="flex items-start gap-3 rounded-2xl border border-gold-400/15 bg-ink-800/60 p-4">
+            <span class="material-symbols-rounded text-2xl text-gold-400" aria-hidden="true">schedule</span>
+            <span><span class="block text-white" data-horario-dias></span><span class="text-neutral-500" data-horario-horas></span></span>
+          </li>
+          <li class="flex items-start gap-3 rounded-2xl border border-gold-400/15 bg-ink-800/60 p-4">
+            <span class="material-symbols-rounded text-2xl text-gold-400" aria-hidden="true">content_cut</span>
+            <span><span class="block text-white">+3.600 seguidores</span><span class="text-neutral-500">en Instagram</span></span>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ============ SERVICIOS ============ -->
+    <section id="servicios" class="py-16 sm:py-16 sm:py-20">
+      <div class="mx-auto max-w-6xl px-5">
+        <div class="reveal text-center">
+          <p class="eyebrow">Servicios</p>
+          <h2 class="mt-4 font-display text-3xl text-white sm:text-4xl lg:text-5xl">¿Qué te hacés <span class="italic text-gold-gradient">hoy</span>?</h2>
+          <p class="mt-3 text-neutral-400">Tocá un servicio y reservalo directo.</p>
+        </div>
+        <!-- Se genera desde SERVICIOS en el script -->
+        <div id="serviceCards" class="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3"></div>
+      </div>
+    </section>
+
+    <!-- ============ TRABAJOS (carrusel de fotos y videos) ============ -->
+    <section id="trabajos" class="border-y border-gold-400/10 bg-ink-800/40 py-16 sm:py-20">
+      <div class="mx-auto max-w-6xl px-4 sm:px-5">
+        <div class="flex items-end justify-between gap-6">
+          <div class="reveal">
+            <p class="eyebrow">Trabajos</p>
+            <h2 class="mt-4 font-display text-3xl text-white sm:text-4xl lg:text-5xl">Cortes reales, <span class="italic text-gold-gradient">resultados reales</span></h2>
+            <p class="mt-3 text-neutral-400">Deslizá para ver fotos y videos. Tocá uno para verlo en grande.</p>
+          </div>
+          <div class="hidden shrink-0 gap-2 sm:flex" data-carousel-ui>
+            <button type="button" id="carPrev" class="flex h-12 w-12 items-center justify-center rounded-full border border-gold-400/40 text-gold-300 transition hover:bg-gold-400/10 disabled:opacity-25" aria-label="Anterior"><span class="material-symbols-rounded text-2xl" aria-hidden="true">chevron_left</span></button>
+            <button type="button" id="carNext" class="flex h-12 w-12 items-center justify-center rounded-full border border-gold-400/40 text-gold-300 transition hover:bg-gold-400/10 disabled:opacity-25" aria-label="Siguiente"><span class="material-symbols-rounded text-2xl" aria-hidden="true">chevron_right</span></button>
+          </div>
+        </div>
+      </div>
+
+      <div id="carousel" tabindex="0" role="region" aria-roledescription="carrusel" aria-label="Fotos y videos de trabajos"
+           class="mt-8 flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-smooth px-4 pb-1 outline-none sm:gap-5 sm:px-[max(1.25rem,calc((100vw-72rem)/2+1.25rem))] sm:scroll-px-[max(1.25rem,calc((100vw-72rem)/2+1.25rem))] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"></div>
+
+      <div id="carouselEmpty" class="mx-4 mt-8 hidden rounded-2xl border border-dashed border-gold-400/30 p-8 text-center sm:mx-auto sm:max-w-xl">
+        <span class="material-symbols-rounded text-4xl text-gold-400" aria-hidden="true">photo_library</span>
+        <p class="mt-3 text-neutral-300">Muy pronto, fotos y videos de los cortes acá.</p>
+      </div>
+
+      <div class="mx-auto mt-5 max-w-6xl px-4 sm:px-5">
+        <div id="carDots" class="flex justify-center gap-1" data-carousel-ui></div>
+        <div class="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
+          <a href="https://www.instagram.com/vitico_barber_uy/" target="_blank" rel="noopener" class="btn-outline" data-track="instagram"><span class="material-symbols-rounded text-xl" aria-hidden="true">photo_camera</span>Más en Instagram</a>
+          <a href="https://www.tiktok.com/@vitico_barber_shoop05" target="_blank" rel="noopener" class="btn-outline" data-track="tiktok"><span class="material-symbols-rounded text-xl" aria-hidden="true">smart_display</span>Videos en TikTok</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Visor a pantalla completa -->
+    <dialog id="lightbox" class="m-auto w-full max-w-none bg-transparent p-0 backdrop:bg-black/90 sm:w-[min(92vw,900px)]" aria-label="Visor de trabajos">
+      <div class="relative flex max-h-[100svh] flex-col items-center justify-center p-3 sm:p-0">
+        <div id="lbMedia" class="flex w-full items-center justify-center"></div>
+        <p id="lbCaption" class="mt-3 text-center text-sm text-neutral-300"></p>
+        <div class="mt-3 flex items-center gap-3">
+          <button type="button" id="lbPrev" class="flex h-12 w-12 items-center justify-center rounded-full border border-gold-400/40 text-gold-300" aria-label="Anterior"><span class="material-symbols-rounded text-2xl" aria-hidden="true">chevron_left</span></button>
+          <button type="button" id="lbClose" class="flex h-12 items-center gap-1.5 rounded-full bg-gold-400 px-5 text-sm font-semibold text-ink-900" aria-label="Cerrar visor"><span class="material-symbols-rounded text-xl" aria-hidden="true">close</span>Cerrar</button>
+          <button type="button" id="lbNext" class="flex h-12 w-12 items-center justify-center rounded-full border border-gold-400/40 text-gold-300" aria-label="Siguiente"><span class="material-symbols-rounded text-2xl" aria-hidden="true">chevron_right</span></button>
+        </div>
+      </div>
+    </dialog>
+
+    <!-- ============ RESERVAR ============ -->
+    <section id="reservar" class="relative py-16 sm:py-20">
+      <div class="pointer-events-none absolute inset-0 bg-gradient-to-b from-transparent via-gold-400/[0.05] to-transparent"></div>
+      <div class="relative mx-auto max-w-5xl px-4 sm:px-5">
+        <div class="reveal text-center">
+          <p class="eyebrow">Reserva online</p>
+          <h2 class="mt-4 font-display text-3xl text-white sm:text-4xl lg:text-5xl">Reservá en <span class="italic text-gold-gradient">4 pasos</span></h2>
+          <p class="mt-3 text-neutral-400">Sin registrarte. Al final se abre WhatsApp con tu pedido listo.</p>
+          <!-- Barra de progreso -->
+          <div class="mx-auto mt-6 h-1.5 max-w-xs overflow-hidden rounded-full bg-ink-700" aria-hidden="true">
+            <div id="progress" class="h-full w-0 rounded-full bg-gradient-to-r from-gold-200 to-gold-500 transition-all duration-500"></div>
+          </div>
+          <p id="progressText" class="mt-2 text-xs text-neutral-500" aria-live="polite">0 de 4 pasos</p>
+        </div>
+
+        <noscript>
+          <p class="mt-8 text-center"><a class="btn-wa" href="https://wa.me/59891976020">Reservar por WhatsApp</a></p>
+        </noscript>
+
+        <form id="bookingForm" class="mt-10 grid gap-6 lg:grid-cols-[1fr_320px]" novalidate>
+          <div class="space-y-6">
+            <!-- Paso 1 -->
+            <fieldset class="rounded-3xl border border-gold-400/20 bg-ink-800/80 p-4 sm:p-7">
+              <legend class="sr-only">Paso 1: servicio</legend>
+              <div class="flex items-center gap-3"><span class="step-num" data-step="servicio">1</span><h3 class="text-lg font-semibold text-white">Elegí el servicio</h3></div>
+              <div id="serviceChips" class="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-3"></div>
+              <input type="hidden" name="servicio" id="servicio" />
+              <p class="mt-2 hidden text-sm text-red-400" data-error="servicio">Elegí un servicio.</p>
+            </fieldset>
+
+            <!-- Paso 2 -->
+            <fieldset class="rounded-3xl border border-gold-400/20 bg-ink-800/80 p-4 sm:p-7">
+              <legend class="sr-only">Paso 2: día</legend>
+              <div class="flex items-center gap-3"><span class="step-num" data-step="fecha">2</span><h3 class="text-lg font-semibold text-white">Elegí el día</h3></div>
+              <div id="calendar" class="mt-5"></div>
+              <input type="hidden" name="fecha" id="fecha" />
+              <p class="mt-2 hidden text-sm text-red-400" data-error="fecha">Elegí un día en el calendario.</p>
+            </fieldset>
+
+            <!-- Paso 3 -->
+            <fieldset class="rounded-3xl border border-gold-400/20 bg-ink-800/80 p-4 sm:p-7">
+              <legend class="sr-only">Paso 3: horario</legend>
+              <div class="flex items-center gap-3"><span class="step-num" data-step="hora">3</span><h3 class="text-lg font-semibold text-white">Elegí el horario</h3></div>
+              <div id="slots" class="mt-5 grid grid-cols-3 gap-2 sm:grid-cols-5"></div>
+              <input type="hidden" name="hora" id="hora" />
+              <p class="mt-2 hidden text-sm text-red-400" data-error="hora">Elegí un horario.</p>
+            </fieldset>
+
+            <!-- Paso 4 -->
+            <fieldset class="rounded-3xl border border-gold-400/20 bg-ink-800/80 p-4 sm:p-7">
+              <legend class="sr-only">Paso 4: tus datos</legend>
+              <div class="flex items-center gap-3"><span class="step-num" data-step="nombre">4</span><h3 class="text-lg font-semibold text-white">¿A nombre de quién?</h3></div>
+              <div class="mt-5 space-y-4">
+                <div>
+                  <label for="nombre" class="sr-only">Nombre</label>
+                  <input id="nombre" name="nombre" type="text" autocomplete="given-name" placeholder="Tu nombre" class="field" required />
+                  <p class="mt-2 hidden text-sm text-red-400" data-error="nombre">Escribí tu nombre.</p>
+                </div>
+                <div>
+                  <label for="nota" class="mb-1.5 block text-sm text-neutral-400">Comentario <span class="text-neutral-600">(opcional)</span></label>
+                  <textarea id="nota" name="nota" rows="2" placeholder="Ej.: low fade con raya" class="field resize-none"></textarea>
+                </div>
+              </div>
+            </fieldset>
+          </div>
+
+          <!-- Resumen + confirmar -->
+          <aside class="lg:sticky lg:top-24 lg:self-start">
+            <div class="rounded-3xl border border-gold-400/40 bg-gradient-to-b from-ink-700 to-ink-900 p-5 sm:p-6 shadow-[0_30px_60px_-30px_rgba(212,175,55,.35)]">
+              <p class="eyebrow">Tu turno</p>
+              <dl class="mt-5 space-y-3 text-sm">
+                <div class="flex justify-between gap-3 border-b border-gold-400/10 pb-3"><dt class="text-neutral-500">Servicio</dt><dd id="sumServicio" class="text-right text-white">—</dd></div>
+                <div class="flex justify-between gap-3 border-b border-gold-400/10 pb-3"><dt class="text-neutral-500">Día</dt><dd id="sumFecha" class="text-right text-white first-letter:uppercase">—</dd></div>
+                <div class="flex justify-between gap-3 border-b border-gold-400/10 pb-3"><dt class="text-neutral-500">Hora</dt><dd id="sumHora" class="text-right text-white">—</dd></div>
+                <div class="flex justify-between gap-3"><dt class="text-neutral-500">Lugar</dt><dd class="text-right text-white">8 de Octubre 4133</dd></div>
+              </dl>
+              <button type="submit" id="submitBtn" class="btn-wa mt-6 w-full whitespace-nowrap !px-4 !text-[13px] sm:!text-sm">
+                <svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><use href="#ico-wa"/></svg>
+                Confirmar por WhatsApp
+              </button>
+              <p class="mt-3 text-center text-xs text-neutral-500">Te respondemos para confirmar el horario.</p>
+
+              <div id="successBox" class="mt-5 hidden rounded-2xl border border-wa/40 bg-wa/10 p-4 text-sm" role="status">
+                <p class="flex items-center gap-2 font-semibold text-white"><span class="material-symbols-rounded ms-fill text-xl text-wa" aria-hidden="true">check_circle</span>¡Listo! Se abrió WhatsApp con tu pedido.</p>
+                <p class="mt-1 text-neutral-400">Solo falta tocar <strong class="text-white">Enviar</strong> en el chat. ¿No se abrió?</p>
+                <a id="successLink" href="#" target="_blank" rel="noopener" class="mt-2 inline-block font-semibold text-wa underline">Abrir WhatsApp</a>
+              </div>
+            </div>
+          </aside>
+        </form>
+      </div>
+    </section>
+
+    <!-- ============ SOBRE MÍ ============ -->
+    <section id="nosotros" class="border-y border-gold-400/10 bg-ink-800/60 py-16 sm:py-20">
+      <div class="mx-auto grid max-w-6xl items-center gap-12 px-5 md:grid-cols-2">
+        <div class="reveal relative">
+          <div class="relative aspect-[4/5] overflow-hidden rounded-3xl border border-gold-400/30 bg-ink-700">
+            <img src="img/barbero-vitico.jpg" alt="Barbero cortando el pelo en Vitico Barber Shop, Montevideo" class="h-full w-full object-cover" loading="lazy" decoding="async" />
+          </div>
+          <div class="absolute -bottom-5 -right-2 rounded-2xl border border-gold-400/40 bg-ink-900 px-5 py-4 shadow-2xl">
+            <p class="text-xs uppercase tracking-widest text-neutral-500">Barbero en</p>
+            <a href="https://www.instagram.com/bless_studio.uy/" target="_blank" rel="noopener" class="inline-block py-2 font-semibold text-gold-300">@bless_studio.uy</a>
+          </div>
+        </div>
+        <div class="reveal">
+          <p class="eyebrow">Sobre mí</p>
+          <h2 class="mt-4 font-display text-3xl text-white sm:text-4xl lg:text-5xl">Precisión, estilo y <span class="italic text-gold-gradient">confianza</span></h2>
+          <p class="mt-6 leading-relaxed text-neutral-400">Cada corte es una firma. Escucho lo que buscás y te asesoro para que el resultado vaya con tu cara, tu pelo y tu estilo.</p>
+          <p class="mt-4 leading-relaxed text-neutral-400">Turno reservado, sin esperas: venís a tu hora, te relajás y salís renovado.</p>
+          <ul class="mt-8 grid grid-cols-2 gap-4 text-sm">
+            <li class="flex items-center gap-2"><span class="material-symbols-rounded text-gold-400" aria-hidden="true">check_circle</span> Atención personalizada</li>
+            <li class="flex items-center gap-2"><span class="material-symbols-rounded text-gold-400" aria-hidden="true">check_circle</span> Turnos puntuales</li>
+            <li class="flex items-center gap-2"><span class="material-symbols-rounded text-gold-400" aria-hidden="true">check_circle</span> Herramientas higienizadas</li>
+            <li class="flex items-center gap-2"><span class="material-symbols-rounded text-gold-400" aria-hidden="true">check_circle</span> Asesoramiento de estilo</li>
+          </ul>
+          <a href="#reservar" class="btn-gold mt-9" data-track="nosotros_reservar">Reservar en Vitico Barber</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ UBICACIÓN ============ -->
+    <section id="ubicacion" class="border-t border-gold-400/10 py-16 sm:py-20">
+      <div class="mx-auto grid max-w-6xl items-center gap-10 px-5 md:grid-cols-2">
+        <div class="reveal">
+          <p class="eyebrow">Ubicación</p>
+          <h2 class="mt-4 font-display text-3xl text-white sm:text-4xl lg:text-5xl">Te esperamos en <span class="italic text-gold-gradient">8 de Octubre</span></h2>
+          <address class="mt-6 text-lg not-italic text-neutral-300" data-dir>Avenida 8 de Octubre 4133<br />Montevideo, Uruguay</address>
+          <p class="mt-1 text-sm text-neutral-500" data-dir-ref>Frente al Bocata</p>
+          <p class="mt-4 text-sm text-neutral-400"><span data-horario-dias></span> · <span data-horario-horas></span></p>
+          <div class="mt-8 flex flex-col gap-3 sm:flex-row">
+            <a href="https://www.google.com/maps/dir/?api=1&destination=Avenida+8+de+Octubre+4133+Montevideo+Uruguay" target="_blank" rel="noopener" class="btn-outline" data-track="como_llegar"><span class="material-symbols-rounded text-xl" aria-hidden="true">directions</span>Cómo llegar</a>
+            <a href="#reservar" class="btn-gold" data-track="ubicacion_reservar">Reservar turno</a>
+          </div>
+        </div>
+        <div class="reveal overflow-hidden rounded-3xl border border-gold-400/30">
+          <iframe title="Mapa de Vitico Barber Shop, Av. 8 de Octubre 4133, Montevideo"
+            src="https://www.google.com/maps?q=Avenida+8+de+Octubre+4133,+Montevideo,+Uruguay&output=embed"
+            class="h-80 w-full grayscale invert-[.92] contrast-[.9]" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ FAQ ============ -->
+    <section id="faq" class="border-t border-gold-400/10 py-16 sm:py-20">
+      <div class="mx-auto max-w-3xl px-5">
+        <div class="reveal text-center">
+          <p class="eyebrow">Preguntas frecuentes</p>
+          <h2 class="mt-4 font-display text-4xl text-white">Antes de <span class="italic text-gold-gradient">reservar</span></h2>
+        </div>
+        <div class="mt-10 space-y-3">
+          <details class="card group reveal">
+            <summary class="flex cursor-pointer list-none items-center justify-between gap-4 font-semibold text-white">¿Cómo reservo un turno?<span class="material-symbols-rounded text-2xl text-gold-400 transition group-open:rotate-180" aria-hidden="true">expand_more</span></summary>
+            <p class="mt-3 text-sm leading-relaxed text-neutral-400">Elegí servicio, día y horario acá en la web y tocá “Confirmar por WhatsApp”. Se abre el chat con tu pedido listo; solo tenés que enviarlo y te confirmamos el turno.</p>
+          </details>
+          <details class="card group reveal">
+            <summary class="flex cursor-pointer list-none items-center justify-between gap-4 font-semibold text-white">¿Dónde queda la barbería?<span class="material-symbols-rounded text-2xl text-gold-400 transition group-open:rotate-180" aria-hidden="true">expand_more</span></summary>
+            <p class="mt-3 text-sm leading-relaxed text-neutral-400">En <span data-dir>Avenida 8 de Octubre 4133, Montevideo</span><span data-dir-ref>, frente al Bocata</span>.</p>
+          </details>
+          <details class="card group reveal">
+            <summary class="flex cursor-pointer list-none items-center justify-between gap-4 font-semibold text-white">¿Puedo cambiar o cancelar mi turno?<span class="material-symbols-rounded text-2xl text-gold-400 transition group-open:rotate-180" aria-hidden="true">expand_more</span></summary>
+            <p class="mt-3 text-sm leading-relaxed text-neutral-400">Sí. Escribí por WhatsApp al <span data-tel>+598 91 976 020</span> con anticipación y lo reprogramamos.</p>
+          </details>
+          <details class="card group reveal">
+            <summary class="flex cursor-pointer list-none items-center justify-between gap-4 font-semibold text-white">¿Cuánto sale cada servicio?<span class="material-symbols-rounded text-2xl text-gold-400 transition group-open:rotate-180" aria-hidden="true">expand_more</span></summary>
+            <p class="mt-3 text-sm leading-relaxed text-neutral-400" data-faq-precios>Consultá los precios actualizados por WhatsApp y te respondemos.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ CIERRE ============ -->
+    <section class="pb-20">
+      <div class="reveal mx-auto max-w-5xl px-5">
+        <div class="relative overflow-hidden rounded-3xl border border-gold-400/30 bg-gradient-to-br from-ink-700 via-ink-800 to-ink-900 p-10 text-center sm:p-14">
+          <div class="absolute -right-20 -top-20 h-64 w-64 rounded-full bg-gold-400/15 blur-3xl"></div>
+          <h2 class="relative font-display text-3xl text-white sm:text-4xl">Tu próximo corte, <span class="italic text-gold-gradient">a un toque</span></h2>
+          <p class="relative mx-auto mt-3 max-w-md text-neutral-400">Elegí tu horario ahora y asegurá tu lugar.</p>
+          <div class="relative mt-8 flex flex-col justify-center gap-3 sm:flex-row">
+            <a href="#reservar" class="btn-gold" data-track="cierre_reservar">Reservar mi turno</a>
+            <a href="https://wa.me/59891976020?text=Hola%20Vitico%20Barber!%20Tengo%20una%20consulta" target="_blank" rel="noopener" class="btn-wa" data-track="cierre_whatsapp">
+              <svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><use href="#ico-wa"/></svg>
+              Escribir por WhatsApp
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ============ FOOTER ============ -->
+  <footer class="border-t border-gold-400/10 pt-10 pb-4 text-center">
+    <p class="font-display text-2xl italic text-gold-gradient">Vitico Barber Shop</p>
+    <p class="mt-3 flex items-center justify-center gap-1.5 px-4 text-sm text-neutral-400"><span class="material-symbols-rounded text-gold-400" aria-hidden="true">location_on</span><span><span data-dir>Av. 8 de Octubre 4133, Montevideo</span><span data-dir-ref> · frente al Bocata</span></span></p>
+    <p class="mt-1 flex flex-wrap justify-center gap-x-5 text-sm text-neutral-400 [&>a]:inline-flex [&>a]:min-h-11 [&>a]:items-center"><a href="tel:+59891976020" class="hover:text-gold-300">+598 91 976 020</a><a href="mailto:victormoya534@gmail.com" class="hover:text-gold-300">victormoya534@gmail.com</a></p>
+    <div class="mt-4 flex flex-wrap justify-center gap-x-4 text-sm text-gold-300 [&>a]:inline-flex [&>a]:min-h-11 [&>a]:items-center [&>a]:px-1">
+      <a href="https://www.instagram.com/vitico_barber_uy/" target="_blank" rel="noopener" class="hover:text-gold-200">Instagram</a>
+      <a href="https://www.tiktok.com/@vitico_barber_shoop05" target="_blank" rel="noopener" class="hover:text-gold-200">TikTok</a>
+      <!-- Pegá el link real del perfil de Facebook -->
+      <a href="https://www.facebook.com/" target="_blank" rel="noopener" class="hover:text-gold-200">Facebook</a>
+      <a href="https://wa.me/59891976020" target="_blank" rel="noopener" class="hover:text-gold-200">WhatsApp</a>
+    </div>
+    <div class="mx-auto mt-8 max-w-6xl border-t border-gold-400/10 px-4 pt-6 text-xs text-neutral-500 sm:flex sm:items-center sm:justify-between sm:px-5">
+      <p>© <span id="year"></span> Vitico Barber Shop. Todos los derechos reservados.</p>
+      <p class="mt-1 sm:mt-0">Desarrollado por
+        <a href="https://github.com/Plants404" target="_blank" rel="noopener" class="inline-flex min-h-11 items-center gap-1.5 font-semibold text-gold-300 hover:text-gold-200">
+          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.73.5.5 5.73.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2c-3.2.7-3.87-1.37-3.87-1.37-.53-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.42-2.69 5.39-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.73 18.27.5 12 .5Z"/></svg>
+          Marcio Lahouratate
+        </a>
+      </p>
+    </div>
+  </footer>
+
+  <!-- Barra fija en celular: la acción principal siempre a mano -->
+  <div id="mobileBar" class="fixed inset-x-0 bottom-0 z-50 translate-y-full border-t border-gold-400/20 bg-ink-900/95 px-4 pt-3 backdrop-blur transition duration-300 md:hidden" style="padding-bottom: max(12px, env(safe-area-inset-bottom));">
+    <div class="flex gap-3">
+      <a href="#reservar" class="btn-gold flex-1 !py-3.5" data-track="barra_reservar">Reservar turno</a>
+      <a href="https://wa.me/59891976020?text=Hola%20Vitico%20Barber!%20Quiero%20reservar%20un%20turno" target="_blank" rel="noopener" class="flex h-[52px] w-[52px] items-center justify-center rounded-full bg-wa text-white" aria-label="Escribir por WhatsApp" data-track="barra_whatsapp">
+        <svg class="h-6 w-6" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><use href="#ico-wa"/></svg>
+      </a>
+    </div>
+  </div>
+
+  <!-- Botón flotante WhatsApp (escritorio) -->
+  <a href="https://wa.me/59891976020?text=Hola%20Vitico%20Barber!%20Quiero%20reservar%20un%20turno" target="_blank" rel="noopener"
+     class="fixed bottom-6 right-6 z-50 hidden h-14 w-14 items-center justify-center rounded-full bg-wa text-white shadow-[0_10px_30px_-5px_rgba(37,211,102,.6)] transition hover:scale-110 md:flex"
+     aria-label="Escribir por WhatsApp" data-track="flotante_whatsapp">
+    <svg class="h-7 w-7" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><use href="#ico-wa"/></svg>
+  </a>
+
+  <!-- Ícono WhatsApp reutilizable -->
+  <svg width="0" height="0" class="absolute" aria-hidden="true">
+    <symbol id="ico-wa" viewBox="0 0 24 24"><path d="M12.04 2a9.9 9.9 0 0 0-8.5 15l-1.4 5 5.2-1.36A9.9 9.9 0 1 0 12.04 2Zm0 18.1a8.2 8.2 0 0 1-4.2-1.15l-.3-.18-3.08.8.82-3-.2-.31a8.2 8.2 0 1 1 6.96 3.84Zm4.5-6.14c-.25-.12-1.46-.72-1.69-.8-.22-.08-.39-.12-.55.13-.16.24-.63.8-.78.96-.14.16-.29.18-.53.06a6.7 6.7 0 0 1-3.32-2.9c-.25-.43.25-.4.72-1.33.08-.16.04-.3-.02-.43l-.75-1.8c-.2-.47-.4-.4-.55-.41h-.47a.9.9 0 0 0-.65.3 2.74 2.74 0 0 0-.86 2.04 4.77 4.77 0 0 0 1 2.53 10.9 10.9 0 0 0 4.18 3.7c1.56.67 2.17.73 2.95.61.47-.07 1.46-.6 1.67-1.18.2-.58.2-1.07.14-1.18-.06-.1-.22-.16-.47-.28Z"/></symbol>
+  </svg>
+
+  <script>
+    // ================= CONFIGURACIÓN (editá acá) =================
+    const CONFIG = {
+      whatsapp: "59891976020",
+      apertura: 10,        // hora de apertura
+      cierre: 20,          // hora de cierre
+      intervalo: 60,       // minutos entre turnos
+      diasCerrado: [],     // vacío = abre todos los días. 0 = domingo, 1 = lunes ... 6 = sábado
+      diasAdelanto: 30,    // hasta cuántos días para adelante se puede reservar
+      anticipacionMin: 30, // minutos mínimos de anticipación para turnos de hoy
+      carruselSegundos: 4  // segundos que se muestra cada foto antes de pasar a la siguiente
+    };
+    const SERVICIOS = [
+      { nombre: "Corte clásico",       desc: "Tijera o máquina, terminación prolija y peinado." },
+      { nombre: "Fade / Degradado",    desc: "Low, mid o high fade con transiciones limpias." },
+      { nombre: "Barba",               desc: "Perfilado, rebaje y diseño con navaja." },
+      { nombre: "Corte + Barba",       desc: "El combo completo para salir impecable." },
+      { nombre: "Diseños / Freestyle", desc: "Líneas y diseños personalizados." },
+      { nombre: "Cejas",               desc: "Perfilado para completar el look." }
+    ];
+
+    // Carrusel de trabajos: subí los archivos a las carpetas img/ y video/ y listalos acá.
+    // tipo: "imagen" o "video". Si un archivo no existe, ese slide no se muestra.
+    const MEDIA = [
+      { tipo: "imagen", src: "img/corte-1.jpg",  texto: "Fade con flequillo texturizado" },
+      { tipo: "video",  src: "video/video-1.mp4", poster: "img/video-1-poster.jpg", texto: "Fade terminado" },
+      { tipo: "imagen", src: "img/corte-12.jpg", texto: "Fade con platinado" },
+      { tipo: "imagen", src: "img/corte-2.jpg",  texto: "Low fade con flequillo" },
+      { tipo: "imagen", src: "img/corte-13.jpg", texto: "Fade con mechas" },
+      { tipo: "imagen", src: "img/corte-14.jpg", texto: "Mullet con fade" },
+      { tipo: "video",  src: "video/video-2.mp4", poster: "img/video-2-poster.jpg", texto: "Así trabajamos" },
+      { tipo: "imagen", src: "img/corte-6.jpg",  texto: "Fade con volumen arriba" },
+      { tipo: "imagen", src: "img/corte-18.jpg", texto: "Platinado gris con fade" },
+      { tipo: "imagen", src: "img/corte-10.jpg", texto: "Low fade texturizado" },
+      { tipo: "imagen", src: "img/vitico-local.jpg", texto: "Vitico Barber Shop" },
+      { tipo: "imagen", src: "img/corte-3.jpg",  texto: "Mid fade" },
+      { tipo: "imagen", src: "img/corte-17.jpg", texto: "Fade con rulos arriba" },
+      { tipo: "imagen", src: "img/corte-11.jpg", texto: "Fade corto clásico" },
+      { tipo: "imagen", src: "img/corte-4.jpg",  texto: "Fade en pelo rizado" },
+      { tipo: "imagen", src: "img/corte-16.jpg", texto: "Mid fade con textura" },
+      { tipo: "imagen", src: "img/corte-5.jpg",  texto: "Mid fade texturizado" },
+      { tipo: "imagen", src: "img/corte-15.jpg", texto: "Low fade" },
+      { tipo: "imagen", src: "img/corte-9.jpg",  texto: "Fade con mechas texturizadas" },
+      { tipo: "imagen", src: "img/corte-7.jpg",  texto: "Corte corto con fade" },
+      { tipo: "imagen", src: "img/corte-19.jpg", texto: "Platinado con fade alto" },
+      { tipo: "imagen", src: "img/corte-8.jpg",  texto: "Fade con textura" }
+    ];
+    // =============================================================
+
+    const $ = s => document.querySelector(s);
+    const pad = n => String(n).padStart(2, "0");
+    // Convierte caracteres especiales para poder mostrar textos del panel sin romper el HTML.
+    const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const key = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+
+    const MESES = ["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
+    const DIAS_CORTOS = ["Lu","Ma","Mi","Ju","Vi","Sá","Do"];
+    const DIAS_LARGOS = ["Domingo","Lunes","Martes","Miércoles","Jueves","Viernes","Sábado"];
+
+    // Medición (funciona si agregás Google Analytics 4 o Meta Pixel)
+    function track(evento, params = {}) {
+      if (typeof gtag === "function") gtag("event", evento, params);
+      if (typeof fbq === "function") fbq("trackCustom", evento, params);
+    }
+    document.addEventListener("click", e => {
+      const t = e.target.closest("[data-track]");
+      if (t) track("click_" + t.dataset.track);
+    });
+
+    $("#year").textContent = new Date().getFullYear();
+
+    // Texto de horario a partir de CONFIG
+    function horarioTexto() {
+      const semana = [1,2,3,4,5,6,0];
+      const abiertos = semana.filter(d => !CONFIG.diasCerrado.includes(d));
+      const primero = semana.indexOf(abiertos[0]), ultimo = semana.indexOf(abiertos[abiertos.length - 1]);
+      const seguidos = ultimo - primero === abiertos.length - 1;
+      const nombres = abiertos.map((d, i) => i ? DIAS_LARGOS[d].toLowerCase() : DIAS_LARGOS[d]);
+      const dias = !abiertos.length ? "Cerrado por ahora"
+        : seguidos && abiertos.length > 2 ? `${nombres[0]} a ${nombres[nombres.length - 1]}`
+        : nombres.length === 1 ? nombres[0]
+        : `${nombres.slice(0, -1).join(", ")} y ${nombres[nombres.length - 1]}`; // ej.: cierra un miércoles
+      const horas = `${CONFIG.apertura} a ${CONFIG.cierre} h · con reserva`;
+      document.querySelectorAll("[data-horario-dias]").forEach(el => el.textContent = dias);
+      document.querySelectorAll("[data-horario-horas]").forEach(el => el.textContent = horas);
+    }
+    horarioTexto();
+
+    // Nav con fondo al hacer scroll
+    const nav = $("#nav");
+    const onScroll = () => {
+      const s = window.scrollY > 30;
+      ["bg-ink-900/90", "backdrop-blur", "border-b", "border-gold-400/10"].forEach(c => nav.classList.toggle(c, s));
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    onScroll();
+
+    // Animación de aparición
+    const io = new IntersectionObserver(es => es.forEach(e => {
+      if (e.isIntersecting) { e.target.classList.add("visible"); io.unobserve(e.target); }
+    }), { threshold: 0.1 });
+    document.querySelectorAll(".reveal").forEach(el => io.observe(el));
+
+    // Barra móvil: aparece después del hero y se oculta en la sección de reserva
+    const bar = $("#mobileBar");
+    let heroVisible = true, reservaVisible = false;
+    const updateBar = () => bar.classList.toggle("translate-y-full", heroVisible || reservaVisible);
+    new IntersectionObserver(([e]) => { heroVisible = e.isIntersecting; updateBar(); }, { threshold: 0.25 }).observe($("#inicio"));
+    new IntersectionObserver(([e]) => { reservaVisible = e.isIntersecting; updateBar(); }, { threshold: 0.05 }).observe($("#reservar"));
+
+    // ================= CARRUSEL =================
+    const car = $("#carousel"), dots = $("#carDots");
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const slides = () => [...car.querySelectorAll(".slide")];
+    let activo = 0, rT;
+
+    function renderCarousel() {
+      car.innerHTML = MEDIA.map((m, i) => `
+        <figure class="slide group relative aspect-[4/5] w-[80%] shrink-0 snap-center overflow-hidden sm:snap-start rounded-2xl border border-gold-400/20 bg-ink-700 sm:w-[46%] lg:w-[31%]" data-i="${i}">
+          ${m.tipo === "video"
+            ? `<video class="h-full w-full object-cover" src="${m.src}" ${m.poster ? `poster="${m.poster}"` : ""} muted loop playsinline preload="metadata"></video>
+               <span class="pointer-events-none absolute right-3 top-3 z-20 flex items-center gap-1 rounded-full bg-black/60 px-2.5 py-1 text-xs text-white backdrop-blur"><span class="material-symbols-rounded ms-fill" aria-hidden="true">play_circle</span>Video</span>`
+            : `<img class="h-full w-full object-cover transition duration-700 group-hover:scale-105" src="${m.src}" alt="${m.texto || "Trabajo de Vitico Barber Shop"}" loading="lazy" decoding="async" />`}
+          ${m.texto ? `<figcaption class="pointer-events-none absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-black/85 to-transparent p-4 pt-14 text-sm font-medium text-white">${m.texto}</figcaption>` : ""}
+          <button type="button" data-open="${i}" class="absolute inset-0 z-10" aria-label="Ver ${m.texto || "trabajo"} en grande"></button>
+        </figure>`).join("");
+      car.querySelectorAll("img, video").forEach(el =>
+        el.addEventListener("error", () => { el.closest(".slide")?.remove(); syncCarousel(); }, { once: true }));
+      // Recalcular cuando cambian los tamaños (carga de estilos, imágenes o rotación del celular)
+      const ro = new ResizeObserver(() => { clearTimeout(rT); rT = setTimeout(syncCarousel, 100); });
+      ro.observe(car); slides().forEach(sl => ro.observe(sl));
+      syncCarousel();
+    }
+
+    // Posiciones de scroll alcanzables (una por "página" del carrusel)
+    function posiciones() {
+      const list = slides(), max = car.scrollWidth - car.clientWidth;
+      const padL = parseFloat(getComputedStyle(car).paddingLeft) || 0;
+      const centrar = window.innerWidth < 640;
+      const pos = [];
+      list.forEach(sl => {
+        let x = centrar ? sl.offsetLeft - (car.clientWidth - sl.clientWidth) / 2 : sl.offsetLeft - padL;
+        x = Math.round(Math.max(0, Math.min(x, max)));
+        if (!pos.length || Math.abs(x - pos[pos.length - 1]) > 4) pos.push(x);
+      });
+      return pos.length ? pos : [0];
+    }
+    const dotClass = on => `block h-1.5 rounded-full transition-all ${on ? "w-6 bg-gold-400" : "w-1.5 bg-neutral-600"}`;
+
+    function syncCarousel() {
+      const list = slides(), vacio = list.length === 0;
+      car.classList.toggle("hidden", vacio);
+      $("#carouselEmpty").classList.toggle("hidden", !vacio);
+      const pos = vacio ? [0] : posiciones();
+      document.querySelectorAll("[data-carousel-ui]").forEach(el => el.classList.toggle("!hidden", pos.length < 2));
+      activo = Math.min(activo, pos.length - 1);
+      if (pos.length > 8) {
+        dots.innerHTML = `<p class="py-2 text-sm tabular-nums text-neutral-400" aria-live="polite"><span id="carNum" class="font-semibold text-gold-300">${activo + 1}</span> / ${pos.length}</p>`;
+      } else dots.innerHTML = pos.map((_, i) => `
+        <button type="button" data-dot="${i}" class="flex h-8 items-center px-1" aria-label="Ir a la posición ${i + 1}">
+          <span class="${dotClass(i === activo)}"></span>
+        </button>`).join("");
+      list.forEach(sl => { const v = sl.querySelector("video"); if (v) videoIO.observe(v); });
+      updateState();
+    }
+
+    function irA(i) {
+      const pos = posiciones();
+      i = Math.max(0, Math.min(i, pos.length - 1));
+      car.scrollTo({ left: pos[i], behavior: reduceMotion ? "auto" : "smooth" });
+    }
+    function updateState() {
+      const pos = posiciones();
+      let mejor = 0;
+      pos.forEach((x, i) => { if (Math.abs(x - car.scrollLeft) < Math.abs(pos[mejor] - car.scrollLeft)) mejor = i; });
+      activo = mejor;
+      dots.querySelectorAll("[data-dot] span").forEach((d, i) => d.className = dotClass(i === activo));
+      const num = document.getElementById("carNum"); if (num) num.textContent = activo + 1;
+      $("#carPrev").disabled = activo <= 0;
+      $("#carNext").disabled = activo >= pos.length - 1;
+    }
+    let raf;
+    car.addEventListener("scroll", () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(updateState); }, { passive: true });
+    window.addEventListener("resize", () => { clearTimeout(rT); rT = setTimeout(syncCarousel, 150); });
+    $("#carPrev").addEventListener("click", () => irA(activo - 1));
+    $("#carNext").addEventListener("click", () => irA(activo + 1));
+    dots.addEventListener("click", e => { const b = e.target.closest("[data-dot]"); if (b) irA(Number(b.dataset.dot)); });
+    car.addEventListener("keydown", e => {
+      if (e.key === "ArrowRight") { e.preventDefault(); irA(activo + 1); }
+      if (e.key === "ArrowLeft")  { e.preventDefault(); irA(activo - 1); }
+    });
+
+    // Avance automático: cada foto queda unos segundos y pasa a la siguiente.
+    // Los videos esperan a terminar (máx. 15 s). Se pausa si el usuario toca,
+    // pasa el mouse, abre el visor, cambia de pestaña o el carrusel no está a la vista.
+    let autoT, enVista = false, hover = false, pausaHasta = 0;
+    function programar() {
+      clearTimeout(autoT);
+      if (reduceMotion || posiciones().length < 2) return;
+      let ms = CONFIG.carruselSegundos * 1000;
+      const v = slides()[activo]?.querySelector("video");
+      if (v && v.duration) ms = Math.min(Math.max(ms, v.duration * 1000), 15000);
+      autoT = setTimeout(avanzar, ms);
+    }
+    function avanzar() {
+      const lbAbierto = document.getElementById("lightbox")?.open;
+      if (enVista && !hover && !document.hidden && !lbAbierto && Date.now() >= pausaHasta) {
+        irA(activo >= posiciones().length - 1 ? 0 : activo + 1);
+      }
+      programar();
+    }
+    new IntersectionObserver(([e]) => { enVista = e.isIntersecting; if (enVista) programar(); }, { threshold: 0.4 }).observe(car);
+    const pausar = () => { pausaHasta = Date.now() + 8000; programar(); };
+    ["pointerdown", "touchstart", "wheel", "keydown"].forEach(ev => car.addEventListener(ev, pausar, { passive: true }));
+    [$("#carPrev"), $("#carNext"), dots].forEach(el => el.addEventListener("click", pausar));
+    car.addEventListener("mouseenter", () => { hover = true; });
+    car.addEventListener("mouseleave", () => { hover = false; });
+
+    // Los videos se reproducen solos (sin sonido) solo cuando están a la vista
+    const videoIO = new IntersectionObserver(es => es.forEach(e => {
+      if (e.isIntersecting && e.intersectionRatio >= 0.6 && !reduceMotion) e.target.play().catch(() => {});
+      else e.target.pause();
+    }), { threshold: [0, 0.6] });
+
+    // Visor a pantalla completa
+    const lb = $("#lightbox");
+    let lbIndex = 0;
+    function abrirVisor(pos) {
+      const list = slides(); if (!list.length) return;
+      lbIndex = (pos + list.length) % list.length;
+      const m = MEDIA[Number(list[lbIndex].dataset.i)];
+      $("#lbMedia").innerHTML = m.tipo === "video"
+        ? `<video class="max-h-[78svh] w-auto max-w-full rounded-2xl" src="${m.src}" ${m.poster ? `poster="${m.poster}"` : ""} controls autoplay playsinline></video>`
+        : `<img class="max-h-[78svh] w-auto max-w-full rounded-2xl object-contain" src="${m.src}" alt="${m.texto || "Trabajo de Vitico Barber Shop"}" />`;
+      $("#lbCaption").textContent = m.texto || "";
+      const varios = list.length > 1;
+      $("#lbPrev").classList.toggle("invisible", !varios);
+      $("#lbNext").classList.toggle("invisible", !varios);
+      if (!lb.open) { lb.showModal(); document.body.style.overflow = "hidden"; }
+      track("ver_trabajo", { tipo: m.tipo });
+    }
+    function cerrarVisor() { lb.close(); }
+    lb.addEventListener("close", () => { $("#lbMedia").innerHTML = ""; document.body.style.overflow = ""; });
+    car.addEventListener("click", e => {
+      const b = e.target.closest("[data-open]"); if (!b) return;
+      abrirVisor(slides().indexOf(b.closest(".slide")));
+    });
+    $("#lbPrev").addEventListener("click", () => abrirVisor(lbIndex - 1));
+    $("#lbNext").addEventListener("click", () => abrirVisor(lbIndex + 1));
+    $("#lbClose").addEventListener("click", cerrarVisor);
+    lb.addEventListener("click", e => { if (e.target === lb) cerrarVisor(); });
+    // Deslizar dentro del visor
+    let x0 = null;
+    lb.addEventListener("touchstart", e => { x0 = e.touches[0].clientX; }, { passive: true });
+    lb.addEventListener("touchend", e => {
+      if (x0 === null) return;
+      const dx = e.changedTouches[0].clientX - x0; x0 = null;
+      if (Math.abs(dx) > 50) abrirVisor(lbIndex + (dx < 0 ? 1 : -1));
+    });
+    lb.addEventListener("keydown", e => {
+      if (e.key === "ArrowRight") abrirVisor(lbIndex + 1);
+      if (e.key === "ArrowLeft") abrirVisor(lbIndex - 1);
+    });
+
+    renderCarousel();
+
+    // ================= RESERVA =================
+    const form = $("#bookingForm");
+    const inp = { servicio: $("#servicio"), fecha: $("#fecha"), hora: $("#hora"), nombre: $("#nombre") };
+
+    function showError(name, show) {
+      document.querySelector(`[data-error="${name}"]`).classList.toggle("hidden", !show);
+      if (name === "nombre") inp.nombre.classList.toggle("!border-red-400", show);
+    }
+
+    function fechaLarga(k) {
+      return new Date(k + "T12:00:00").toLocaleDateString("es-UY", { weekday: "long", day: "numeric", month: "long" });
+    }
+
+    function updateProgress() {
+      const pasos = ["servicio", "fecha", "hora", "nombre"];
+      let hechos = 0;
+      pasos.forEach(p => {
+        const ok = !!inp[p].value.trim();
+        if (ok) hechos++;
+        const n = document.querySelector(`[data-step="${p}"]`);
+        n.classList.toggle("done", ok);
+        n.innerHTML = ok ? '<span class="material-symbols-rounded text-lg" aria-hidden="true">check</span>' : pasos.indexOf(p) + 1;
+      });
+      $("#progress").style.width = (hechos / 4 * 100) + "%";
+      $("#progressText").textContent = hechos === 4 ? "¡Todo listo! Confirmá tu turno" : `${hechos} de 4 pasos`;
+      $("#sumServicio").textContent = inp.servicio.value || "—";
+      $("#sumFecha").textContent = inp.fecha.value ? fechaLarga(inp.fecha.value) : "—";
+      $("#sumHora").textContent = inp.hora.value || "—";
+    }
+
+    // Tarjetas de servicios (sección Servicios)
+    function renderServicios() {
+    $("#serviceCards").innerHTML = SERVICIOS.map((s, i) => `
+      <article class="card reveal flex items-center gap-4 !p-4 sm:flex-col sm:items-start sm:!p-6">
+        <p class="font-display text-2xl text-gold-400 sm:text-3xl">${pad(i + 1)}</p>
+        <div class="min-w-0 flex-1">
+          <h3 class="text-lg font-semibold text-white sm:text-xl">${esc(s.nombre)}</h3>
+          <p class="mt-1 text-sm text-neutral-400">${esc(s.desc)}</p>
+          ${s.precio ? `<p class="mt-1 text-sm font-semibold text-gold-300">${esc(s.precio)}</p>` : ""}
+        </div>
+        <button type="button" data-pick="${esc(s.nombre)}" aria-label="Reservar ${esc(s.nombre)}"
+          class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-gold-400/40 text-gold-300 transition hover:bg-gold-400/10
+                 sm:h-auto sm:min-h-11 sm:w-auto sm:justify-start sm:gap-2 sm:rounded-none sm:border-0 sm:text-sm sm:font-semibold sm:uppercase sm:tracking-widest sm:hover:bg-transparent sm:hover:text-gold-200">
+          <span class="hidden sm:inline">Reservar este</span>
+          <span class="material-symbols-rounded text-xl" aria-hidden="true">arrow_forward</span>
+        </button>
+      </article>`).join("");
+    $("#serviceCards").querySelectorAll(".reveal").forEach(el => io.observe(el));
+    }
+    renderServicios();
+
+    // Chips de servicio (paso 1)
+    function renderChips() {
+      $("#serviceChips").innerHTML = SERVICIOS.map(s => {
+        const sel = inp.servicio.value === s.nombre;
+        return `<button type="button" data-servicio="${esc(s.nombre)}" aria-pressed="${sel}"
+          class="min-h-12 rounded-xl border px-2 py-2.5 text-[13px] leading-tight transition sm:px-3 sm:text-sm ${sel
+            ? "border-gold-400 bg-gold-400 font-semibold text-ink-900"
+            : "border-gold-400/25 text-neutral-200 hover:border-gold-400 hover:text-gold-200"}">${esc(s.nombre)}</button>`;
+      }).join("");
+    }
+    function setServicio(nombre) {
+      inp.servicio.value = nombre;
+      showError("servicio", false);
+      renderChips(); updateProgress();
+      track("paso_servicio", { servicio: nombre });
+    }
+    $("#serviceChips").addEventListener("click", e => {
+      const b = e.target.closest("[data-servicio]"); if (b) setServicio(b.dataset.servicio);
+    });
+    $("#serviceCards").addEventListener("click", e => {
+      const b = e.target.closest("[data-pick]"); if (!b) return;
+      setServicio(b.dataset.pick);
+      track("click_servicio_card", { servicio: b.dataset.pick });
+      $("#reservar").scrollIntoView({ behavior: "smooth" });
+    });
+
+    // Calendario (paso 2)
+    const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
+    const maxDate = new Date(hoy); maxDate.setDate(maxDate.getDate() + CONFIG.diasAdelanto);
+    let view = new Date(hoy.getFullYear(), hoy.getMonth(), 1);
+
+    function renderCal() {
+      const y = view.getFullYear(), m = view.getMonth();
+      const offset = (new Date(y, m, 1).getDay() + 6) % 7;
+      const total = new Date(y, m + 1, 0).getDate();
+      const canPrev = view > new Date(hoy.getFullYear(), hoy.getMonth(), 1);
+      const canNext = new Date(y, m + 1, 1) <= maxDate;
+      const navBtn = "flex h-10 w-10 items-center justify-center rounded-full border border-gold-400/30 text-lg text-gold-300 transition hover:bg-gold-400/10 disabled:pointer-events-none disabled:opacity-20";
+
+      let h = `
+        <div class="mb-4 flex items-center justify-between">
+          <button type="button" data-nav="-1" class="${navBtn}" ${canPrev ? "" : "disabled"} aria-label="Mes anterior"><span class="material-symbols-rounded " aria-hidden="true">chevron_left</span></button>
+          <p class="font-display text-xl text-white">${MESES[m]} <span class="text-gold-400">${y}</span></p>
+          <button type="button" data-nav="1" class="${navBtn}" ${canNext ? "" : "disabled"} aria-label="Mes siguiente"><span class="material-symbols-rounded " aria-hidden="true">chevron_right</span></button>
+        </div>
+        <div class="grid grid-cols-7 gap-0.5 sm:gap-1 text-center text-[11px] uppercase tracking-widest text-neutral-500">
+          ${DIAS_CORTOS.map(d => `<span class="py-1">${d}</span>`).join("")}
+        </div>
+        <div class="mt-1 grid grid-cols-7 gap-0.5 sm:gap-1">`;
+      for (let i = 0; i < offset; i++) h += `<span></span>`;
+      for (let d = 1; d <= total; d++) {
+        const date = new Date(y, m, d), k = key(date);
+        const closed = CONFIG.diasCerrado.includes(date.getDay());
+        const inRange = date >= hoy && date <= maxDate;
+        const off = !inRange || closed;
+        const sel = inp.fecha.value === k, isToday = k === key(hoy);
+        let c = "aspect-square rounded-xl text-sm transition ";
+        if (off) c += "cursor-not-allowed text-neutral-700" + (closed && inRange ? " line-through" : "");
+        else if (sel) c += "bg-gradient-to-br from-gold-200 via-gold-400 to-gold-500 font-semibold text-ink-900 shadow-[0_6px_20px_-6px_rgba(212,175,55,.7)]";
+        else c += "text-neutral-200 hover:bg-gold-400/15 hover:text-gold-200" + (isToday ? " ring-1 ring-gold-400/60" : "");
+        h += `<button type="button" data-date="${k}" class="${c}" ${off ? "disabled" : ""} aria-pressed="${sel}" aria-label="${d} de ${MESES[m]}${closed ? ", cerrado" : ""}">${d}</button>`;
+      }
+      h += `</div>
+        <div class="mt-4 flex flex-wrap gap-4 text-[11px] text-neutral-500">
+          <span class="flex items-center gap-1.5"><span class="h-3 w-3 rounded bg-gold-400"></span>Elegido</span>
+          <span class="flex items-center gap-1.5"><span class="h-3 w-3 rounded ring-1 ring-gold-400/60"></span>Hoy</span>
+          ${CONFIG.diasCerrado.length ? `<span class="flex items-center gap-1.5"><span class="line-through">15</span>Cerrado</span>` : ""}
+        </div>`;
+      $("#calendar").innerHTML = h;
+    }
+    $("#calendar").addEventListener("click", e => {
+      const b = e.target.closest("button"); if (!b || b.disabled) return;
+      if (b.dataset.nav) {
+        view = new Date(view.getFullYear(), view.getMonth() + Number(b.dataset.nav), 1);
+      } else {
+        inp.fecha.value = b.dataset.date;
+        inp.hora.value = "";
+        showError("fecha", false);
+        renderSlots(); updateProgress();
+        track("paso_fecha");
+        // En celular, llevar al paso siguiente
+        if (window.innerWidth < 1024) $("#slots").scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+      renderCal();
+    });
+
+    // Horarios (paso 3)
+    function renderSlots() {
+      if (!inp.fecha.value) {
+        $("#slots").innerHTML = `<p class="col-span-full rounded-xl border border-dashed border-gold-400/20 py-4 text-center text-sm text-neutral-500">Primero elegí un día.</p>`;
+        return;
+      }
+      const isToday = inp.fecha.value === key(hoy);
+      const now = new Date(), ahora = now.getHours() * 60 + now.getMinutes();
+      let h = "", libres = 0;
+      for (let t = CONFIG.apertura * 60; t < CONFIG.cierre * 60; t += CONFIG.intervalo) {
+        const label = `${pad(Math.floor(t / 60))}:${pad(t % 60)}`;
+        const off = isToday && t < ahora + CONFIG.anticipacionMin;
+        if (off) continue; // no mostrar horarios pasados: menos ruido
+        libres++;
+        const sel = inp.hora.value === label;
+        h += `<button type="button" data-hora="${label}" aria-pressed="${sel}" class="rounded-xl border py-3 text-sm transition ${sel
+          ? "border-gold-400 bg-gold-400 font-semibold text-ink-900"
+          : "border-gold-400/25 text-neutral-200 hover:border-gold-400 hover:text-gold-200"}">${label}</button>`;
+      }
+      $("#slots").innerHTML = libres ? h
+        : `<p class="col-span-full rounded-xl border border-dashed border-gold-400/20 py-4 text-center text-sm text-neutral-500">No quedan horarios para hoy. Elegí otro día.</p>`;
+    }
+    $("#slots").addEventListener("click", e => {
+      const b = e.target.closest("[data-hora]"); if (!b) return;
+      inp.hora.value = b.dataset.hora;
+      showError("hora", false);
+      renderSlots(); updateProgress();
+      track("paso_hora");
+      if (window.innerWidth < 1024 && !inp.nombre.value) {
+        inp.nombre.scrollIntoView({ behavior: "smooth", block: "center" });
+        setTimeout(() => inp.nombre.focus({ preventScroll: true }), 450);
+      }
+    });
+
+    inp.nombre.addEventListener("input", () => { showError("nombre", false); updateProgress(); });
+
+    // Enviar → WhatsApp
+    form.addEventListener("submit", e => {
+      e.preventDefault();
+      const orden = ["servicio", "fecha", "hora", "nombre"];
+      const faltan = orden.filter(k => !inp[k].value.trim());
+      orden.forEach(k => showError(k, faltan.includes(k)));
+      if (faltan.length) {
+        track("reserva_incompleta", { falta: faltan[0] });
+        document.querySelector(`[data-error="${faltan[0]}"]`).closest("fieldset").scrollIntoView({ behavior: "smooth", block: "center" });
+        return;
+      }
+      const nota = $("#nota").value.trim();
+      let msg = `Hola Vitico Barber! Quiero reservar un turno:\n\n` +
+        `Nombre: ${inp.nombre.value.trim()}\n` +
+        `Servicio: ${inp.servicio.value}\n` +
+        `Día: ${fechaLarga(inp.fecha.value)}\n` +
+        `Hora: ${inp.hora.value}`;
+      if (nota) msg += `\nComentario: ${nota}`;
+      msg += `\n\n(Enviado desde la web)`;
+
+      const url = `https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(msg)}`;
+      track("reserva_enviada", { servicio: inp.servicio.value });
+      // Panel de sitios: registra la reserva pedida (sin nombre ni datos personales).
+      window.registrarReserva?.({ servicio: inp.servicio.value, fecha: inp.fecha.value, hora: inp.hora.value });
+      $("#successLink").href = url;
+      $("#successBox").classList.remove("hidden");
+      window.open(url, "_blank", "noopener");
+    });
+
+    renderChips();
+    renderCal();
+    renderSlots();
+    updateProgress();
+
+    // ================= DATOS DEL PANEL DE SITIOS =================
+    // El código del <head> trae la configuración que cargaste en el panel
+    // (window.sitioConfig). Acá la mostramos. Lo que esté vacío en el panel,
+    // o si la planilla no responde, queda con los datos escritos en este archivo.
+    (function datosDelPanel() {
+      const CLAVE_LS = "vitico_panel_config";
+      const DIRECCION = "8 de octubre 4133"; // la escrita en este archivo
+      const todos = (sel, raiz = document) => [...raiz.querySelectorAll(sel)];
+
+      // Guardamos los datos originales, para poder volver a ellos.
+      const base = {
+        config: { ...CONFIG },
+        servicios: SERVICIOS.map(s => ({ ...s })),
+        textos: MEDIA.map(m => m.texto)
+      };
+      const guardar = (els, attr) => els.map(el => ({ el, valor: attr ? el.getAttribute(attr) : el.innerHTML }));
+      const links = {
+        whatsapp: guardar(todos('a[href*="wa.me/"]'), "href"),
+        telefono: guardar(todos('footer a[href^="tel:"]'), "href"),
+        email: guardar(todos('footer a[href^="mailto:"]'), "href"),
+        instagram: guardar(todos('a[href*="instagram.com/vitico_barber_uy"]'), "href"),
+        facebook: guardar(todos('a[href*="facebook.com"]'), "href"),
+        comoLlegar: guardar(todos('a[href*="google.com/maps/dir"]'), "href"),
+        mapa: guardar(todos('iframe[src*="google.com/maps"]'), "src")
+      };
+      const textos = {
+        telefono: guardar([...links.telefono.map(x => x.el), ...todos("[data-tel]")]),
+        email: guardar(links.email.map(x => x.el)),
+        direccion: guardar(todos("[data-dir]")),
+        precios: guardar(todos("[data-faq-precios]"))
+      };
+      // Escribe el valor del panel o, si está vacío, el original.
+      const ponerTexto = (lista, nuevo) => lista.forEach(({ el, valor }) => {
+        if (nuevo) el.textContent = nuevo; else el.innerHTML = valor;
+      });
+      const ponerAttr = (lista, attr, nuevo) => lista.forEach(({ el, valor }) => {
+        const v = nuevo || valor;
+        if (el.getAttribute(attr) !== v) el.setAttribute(attr, v); // no recarga el mapa si no cambió
+      });
+      const texto = v => (typeof v === "string" || typeof v === "number") ? String(v).trim() : "";
+      const linkSeguro = v => /^https?:\/\//i.test(texto(v)) ? texto(v) : "";
+      const lista = v => Array.isArray(v) ? v.filter(x => x && typeof x === "object") : [];
+
+      function aplicarHorario(h) {
+        const hora = (v, min, max, def) => v !== "" && v != null && Number(v) >= min && Number(v) <= max ? Number(v) : def;
+        let abre = hora(h.apertura, 0, 23, base.config.apertura), cierra = hora(h.cierre, 1, 24, base.config.cierre);
+        if (abre >= cierra) { abre = base.config.apertura; cierra = base.config.cierre; }
+        CONFIG.apertura = abre;
+        CONFIG.cierre = cierra;
+        CONFIG.intervalo = hora(h.intervalo, 5, 240, base.config.intervalo);
+        CONFIG.diasCerrado = Array.isArray(h.diasCerrado) ? h.diasCerrado.map(Number) : base.config.diasCerrado;
+        horarioTexto();
+      }
+
+      function aplicarServicios(panel) {
+        const nuevos = lista(panel).filter(s => texto(s.nombre))
+          .map(s => ({ nombre: texto(s.nombre), desc: texto(s.descripcion), precio: texto(s.precio) }));
+        SERVICIOS.splice(0, SERVICIOS.length, ...(nuevos.length ? nuevos : base.servicios));
+        ponerTexto(textos.precios, SERVICIOS.some(s => s.precio)
+          ? "Los precios están en la sección Servicios. Si tenés dudas, consultanos por WhatsApp." : "");
+        renderServicios();
+      }
+
+      function aplicarCarrusel(panel) {
+        const porArchivo = new Map(lista(panel).map(x => [texto(x.src), texto(x.texto)]));
+        MEDIA.forEach((m, i) => {
+          m.texto = porArchivo.get(m.src) || base.textos[i];
+          const slide = car.querySelector(`.slide[data-i="${i}"]`);
+          if (!slide) return;
+          const pie = slide.querySelector("figcaption"), img = slide.querySelector("img");
+          if (pie) pie.textContent = m.texto;
+          if (img) img.alt = m.texto;
+          slide.querySelector("[data-open]").setAttribute("aria-label", `Ver ${m.texto} en grande`);
+        });
+      }
+
+      function aplicarContacto(c) {
+        // WhatsApp: cambia el número y conserva el mensaje de cada botón.
+        const wa = texto(c.whatsapp).replace(/\D/g, "");
+        CONFIG.whatsapp = wa.length >= 8 ? wa : base.config.whatsapp;
+        links.whatsapp.forEach(({ el, valor }) => { el.href = valor.replace(base.config.whatsapp, CONFIG.whatsapp); });
+
+        const tel = texto(c.telefono);
+        ponerAttr(links.telefono, "href", tel && "tel:" + tel.replace(/[^\d+]/g, ""));
+        ponerTexto(textos.telefono, tel);
+        const email = texto(c.email);
+        ponerAttr(links.email, "href", email && "mailto:" + email);
+        ponerTexto(textos.email, email);
+        ponerAttr(links.instagram, "href", linkSeguro(c.instagram));
+        ponerAttr(links.facebook, "href", linkSeguro(c.facebook));
+
+        // Dirección: si es otra, cambian los textos y el mapa, y se oculta "frente al Bocata".
+        const dir = texto(c.direccion);
+        const otra = dir && !dir.toLowerCase().includes(DIRECCION) ? dir : "";
+        ponerTexto(textos.direccion, otra);
+        todos("[data-dir-ref]").forEach(el => { el.hidden = !!otra; });
+        const q = encodeURIComponent(otra);
+        ponerAttr(links.comoLlegar, "href", otra && `https://www.google.com/maps/dir/?api=1&destination=${q}`);
+        ponerAttr(links.mapa, "src", otra && `https://www.google.com/maps?q=${q}&output=embed`);
+      }
+
+      function aplicar(config) {
+        aplicarHorario(config.horario || {});
+        aplicarServicios(config.servicios);
+        aplicarCarrusel(config.carrusel);
+        aplicarContacto(config.contacto || {});
+
+        // Si el visitante ya había elegido algo que ahora no existe, lo limpiamos.
+        if (inp.servicio.value && !SERVICIOS.some(s => s.nombre === inp.servicio.value)) inp.servicio.value = "";
+        if (inp.fecha.value && CONFIG.diasCerrado.includes(new Date(inp.fecha.value + "T12:00:00").getDay())) {
+          inp.fecha.value = ""; inp.hora.value = "";
+        }
+        renderChips(); renderCal(); renderSlots();
+        if (inp.hora.value && !document.querySelector(`[data-hora="${inp.hora.value}"]`)) inp.hora.value = "";
+        updateProgress();
+      }
+
+      // 1) Al instante: los últimos datos vistos en este navegador (evita el "parpadeo").
+      let aplicado = null;
+      const intentar = json => {
+        if (!json || json === aplicado) return;
+        try { aplicar(JSON.parse(json)); aplicado = json; }
+        catch (e) { console.warn("[panel] No se pudieron aplicar los datos:", e); }
+      };
+      try { intentar(localStorage.getItem(CLAVE_LS)); } catch (e) {}
+
+      // 2) Cuando responde la planilla: los datos actuales.
+      Promise.resolve(window.sitioConfig).then(config => {
+        if (!config) return; // sin respuesta, bloqueado o sin configurar
+        const json = JSON.stringify(config);
+        intentar(json);
+        try { localStorage.setItem(CLAVE_LS, json); } catch (e) {}
+      });
+    })();
+  </script>
+
+  <!-- ===== Medición de marketing (panel de sitios). ===== -->
+  <script>
+  /* =====================================================================
+     MEDICIÓN DE MARKETING (anónima) — Panel de sitios
+     ---------------------------------------------------------------------
+     Pegá este código dentro de una etiqueta script al FINAL del body de
+     cada sitio de cliente. Completá las 2 constantes (o copialo ya
+     completo desde el editor del sitio en el panel).
+
+     Qué registra:
+     - visita:  cada vez que se abre la página, y de dónde llegó
+                (Google, Instagram, Facebook, directo...) + datos UTM.
+     - clic:    toques en WhatsApp, teléfono, email, Instagram, Facebook,
+                mapa, TikTok y botones que lleven a "#reservar".
+                También cualquier elemento con el atributo data-mkt="nombre".
+     - reserva: si el sitio llama a window.registrarReserva({ servicio,
+                fecha: "2026-12-24", hora: "15:30" }).
+
+     Qué NO registra: IP, nombre, teléfono, cookies ni ningún identificador
+     del visitante. Por eso no hace falta cartel de cookies. Si el navegador
+     pide "no rastrear" (Do Not Track / Global Privacy Control), no envía nada.
+     ===================================================================== */
+  (function () {
+    var API_URL = "https://script.google.com/macros/s/AKfycbyR-nuRtnIIbG8LECluhXWZhF7lUzzQ18cm8B-J-057Bio4lqoxPxVui0l67BxVkF8/exec";
+    var SLUG = "vitico";
+
+    // En tu compu (localhost o archivo abierto con doble clic) no se mide,
+    // para no ensuciar los datos con tus pruebas. Poné true para probarlo.
+    var MEDIR_EN_PRUEBAS = false;
+
+    // Por defecto, registrarReserva no hace nada (por si no se mide).
+    window.registrarReserva = function () {};
+
+    var enPruebas = location.protocol === "file:" ||
+      /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+    var noRastrear = navigator.doNotTrack === "1" || navigator.globalPrivacyControl === true;
+
+    if (API_URL.indexOf("TU_URL") !== -1) return; // falta configurar
+    if (enPruebas && !MEDIR_EN_PRUEBAS) return;
+    if (noRastrear) return;
+
+    // --- Enviar un evento a la planilla ---------------------------------
+    function enviar(datos) {
+      datos.accion = "evento";
+      datos.slug = SLUG;
+      var cuerpo = JSON.stringify(datos);
+      try {
+        // sendBeacon: el envío termina aunque el visitante se vaya a WhatsApp.
+        // Va como texto plano, que es lo que el Apps Script acepta sin trabas.
+        var enviado = navigator.sendBeacon &&
+          navigator.sendBeacon(API_URL, new Blob([cuerpo], { type: "text/plain" }));
+        if (!enviado) {
+          fetch(API_URL, { method: "POST", mode: "no-cors", body: cuerpo, keepalive: true })
+            .catch(function () {});
+        }
+      } catch (e) {}
+    }
+
+    // --- ¿De dónde llegó el visitante? ----------------------------------
+    function nombreDeOrigen(host) {
+      var conocidos = [
+        [/(^|\.)google\./, "google"],
+        [/(^|\.)bing\.com$/, "bing"],
+        [/instagram\.com$/, "instagram"],
+        [/(facebook\.com|fb\.com|fb\.me)$/, "facebook"],
+        [/tiktok\.com$/, "tiktok"],
+        [/(whatsapp\.com|wa\.me)$/, "whatsapp"],
+        [/(^|\.)(t\.co|x\.com|twitter\.com)$/, "x"],
+        [/youtube\.com$/, "youtube"],
+        [/linkedin\.com$/, "linkedin"]
+      ];
+      for (var i = 0; i < conocidos.length; i++) {
+        if (conocidos[i][0].test(host)) return conocidos[i][1];
+      }
+      return host; // otro sitio: guardamos su dominio
+    }
+
+    var parametros = new URLSearchParams(location.search);
+    var utmSource = parametros.get("utm_source");
+    var origen = "directo";
+    try {
+      if (document.referrer) {
+        var host = new URL(document.referrer).hostname.replace(/^www\./, "");
+        origen = host === location.hostname.replace(/^www\./, "") ? "interno" : nombreDeOrigen(host);
+      } else if (utmSource) {
+        // Las apps (Instagram, WhatsApp) muchas veces no dicen de dónde
+        // venís; si el link tenía utm_source, usamos eso.
+        origen = utmSource.toLowerCase();
+      }
+    } catch (e) {}
+
+    enviar({
+      tipo: "visita",
+      origen: origen,
+      utm_source: utmSource,
+      utm_medium: parametros.get("utm_medium"),
+      utm_campaign: parametros.get("utm_campaign"),
+      ruta: location.pathname
+    });
+
+    // --- Clics en botones de contacto -----------------------------------
+    function tipoDeEnlace(href) {
+      href = (href || "").toLowerCase();
+      if (/wa\.me|whatsapp\.com/.test(href)) return "whatsapp";
+      if (href.indexOf("tel:") === 0) return "telefono";
+      if (href.indexOf("mailto:") === 0) return "email";
+      if (/instagram\.com/.test(href)) return "instagram";
+      if (/facebook\.com|fb\.me/.test(href)) return "facebook";
+      if (/tiktok\.com/.test(href)) return "tiktok";
+      if (/google\.[a-z.]+\/maps|maps\.app\.goo\.gl|goo\.gl\/maps/.test(href)) return "mapa";
+      if (/#reserv/.test(href)) return "reservar";
+      return null;
+    }
+
+    // "true" = escuchamos en la fase de captura: el clic se cuenta aunque
+    // otro código del sitio frene el evento.
+    document.addEventListener("click", function (e) {
+      var el = e.target.closest ? e.target.closest("[data-mkt], a[href]") : null;
+      if (!el) return;
+      var tipo = el.getAttribute("data-mkt") || tipoDeEnlace(el.getAttribute("href"));
+      if (!tipo) return;
+      enviar({
+        tipo: "clic",
+        detalle: tipo,
+        elemento: el.getAttribute("data-track") || el.id || null
+      });
+    }, true);
+
+    // --- Reservas pedidas (el sitio llama a esta función) ----------------
+    window.registrarReserva = function (reserva) {
+      reserva = reserva || {};
+      var dia = null;
+      if (reserva.fecha) {
+        var fecha = new Date(reserva.fecha + "T12:00:00");
+        if (!isNaN(fecha)) dia = fecha.getDay(); // 0 = domingo
+      }
+      var hora = reserva.hora ? parseInt(reserva.hora, 10) : null;
+      enviar({
+        tipo: "reserva",
+        servicio: reserva.servicio || null,
+        reserva_dia: dia,
+        reserva_hora: isNaN(hora) ? null : hora
+      });
+    };
+  })();
+
+  </script>
+</body>
+</html>
